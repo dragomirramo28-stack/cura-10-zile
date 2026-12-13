@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cură 10 Zile — Mâncare Vie &amp; Evidență Greutate</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="hero-header">
+      <div class="hero-brand">
+        <div class="brand-icon" aria-hidden="true">🌿</div>
+        <div>
+          <span class="eyebrow">Jurnal Personal • Mâncare Vie &amp; Neprocesată</span>
+          <h1>Cura mea de 10 Zile</h1>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button type="button" class="btn btn-ghost" id="btnSettings" title="Setări cură">
+          ⚙️ Obiectiv &amp; Start
+        </button>
+        <button type="button" class="btn btn-ghost" id="btnExport" title="Salvează datele într-un fișier">
+          ⬇️ Backup
+        </button>
+        <label class="btn btn-ghost file-label" title="Încarcă un backup salvat">
+          ⬆️ Import
+          <input type="file" id="inputImport" accept=".json" hidden />
+        </label>
+      </div>
+    </header>
+
+    <!-- Collapsible Settings Panel -->
+    <section class="card settings-panel hidden" id="settingsPanel" aria-label="Setări cură">
+      <div class="card-header">
+        <h2>Configurare Cură de 10 Zile</h2>
+        <button type="button" class="btn-icon" id="btnCloseSettings" aria-label="Închide">✕</button>
+      </div>
+      <div class="settings-grid">
+        <label class="field">
+          <span>Data începerii curei</span>
+          <input type="date" id="inputStartDate" />
+        </label>
+        <label class="field">
+          <span>Greutate de start (kg)</span>
+          <input type="number" id="inputStartWeight" step="0.1" min="30" max="300" placeholder="ex: 72.5" />
+        </label>
+        <label class="field">
+          <span>Greutate țintă după 10 zile (kg)</span>
+          <input type="number" id="inputTargetWeight" step="0.1" min="30" max="300" placeholder="ex: 69.5" />
+        </label>
+      </div>
+      <div class="settings-footer">
+        <button type="button" class="btn btn-danger-outline" id="btnResetAll">
+          Resetează toată cura
+        </button>
+        <button type="button" class="btn btn-primary" id="btnSaveSettings">
+          Salvează setările
+        </button>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="stats-grid" aria-label="Rezumat progres">
+      <article class="stat-card">
+        <span class="stat-label">Progres Zile</span>
+        <div class="stat-value" id="statDaysDone">0 / 10</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressDaysFill" style="width: 0%"></div>
+        </div>
+        <span class="stat-sub" id="statDaysSub">Zile completate 100%</span>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-label">Greutate Actuală</span>
+        <div class="stat-value" id="statCurrentWeight">— kg</div>
+        <span class="stat-sub" id="statStartWeightSub">Start: nesetat</span>
+      </article>
+
+      <article class="stat-card highlight">
+        <span class="stat-label">Evoluție Totală</span>
+        <div class="stat-value" id="statWeightDiff">0.0 kg</div>
+        <span class="stat-sub" id="statTargetSub">Setează greutatea țintă</span>
+      </article>
+
+      <article class="stat-card">
+        <span class="stat-label">Hidratare Azi</span>
+        <div class="stat-value" id="statWaterToday">0 / 8</div>
+        <span class="stat-sub" id="statWaterLiters">0.0 litri de apă</span>
+      </article>
+    </section>
+
+    <!-- 10-Day Timeline Selector -->
+    <section class="card days-strip-card" aria-label="Selectează ziua">
+      <div class="strip-header">
+        <h2>Calendarul celor 10 Zile</h2>
+        <span class="strip-hint">Apasă pe o zi pentru a completa cântărirea și mesele</span>
+      </div>
+      <div class="days-strip" id="daysStrip" role="tablist"></div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="view-tabs" aria-label="Secțiuni aplicație">
+      <button type="button" class="view-tab active" data-view="daily">📋 Jurnalul Zilei</button>
+      <button type="button" class="view-tab" data-view="progress">📈 Evoluție Kilograme</button>
+      <button type="button" class="view-tab" data-view="guide">🥗 Ghid Mâncare Vie &amp; Idei</button>
+    </nav>
+
+    <!-- VIEW 1: DAILY JOURNAL -->
+    <main id="viewDaily" class="view-section">
+      <div class="daily-banner card">
+        <div class="daily-banner-info">
+          <div class="day-badge" id="currentDayBadge">Ziua 1</div>
+          <div>
+            <h2 id="currentDayTitle">Ziua 1 din 10</h2>
+            <p class="muted" id="currentDayDateLabel"></p>
+          </div>
+        </div>
+        <label class="clean-day-toggle">
+          <input type="checkbox" id="chkCleanDay" />
+          <span class="toggle-pill">
+            <span class="check-dot">✓</span>
+            Zi respectată 100% (doar mâncare vie/neprocesată)
+          </span>
+        </label>
+      </div>
+
+      <div class="daily-grid">
+        <!-- Left Column: Weight + Water + Mood/Notes -->
+        <div class="daily-col">
+          <!-- Weight Card -->
+          <section class="card">
+            <div class="card-header">
+              <h3>⚖️ Cântărirea de dimineață</h3>
+              <span class="pill-delta" id="dayWeightDelta">Prima zi</span>
+            </div>
+            <p class="helper-text">Cântărește-te dimineața, pe stomacul gol, pentru o evidență exactă.</p>
+            <div class="weight-input-row">
+              <button type="button" class="btn-step" id="btnWeightMinus" aria-label="Scade 0.1 kg">−0.1</button>
+              <div class="weight-box">
+                <input
+                  type="number"
+                  id="inputDayWeight"
+                  step="0.1"
+                  min="30"
+                  max="300"
+                  placeholder="00.0"
+                  aria-label="Greutatea în kilograme"
+                />
+                <span class="unit">kg</span>
+              </div>
+              <button type="button" class="btn-step" id="btnWeightPlus" aria-label="Adaugă 0.1 kg">+0.1</button>
+            </div>
+            <div class="weight-quick-status" id="weightSavedHint">Se salvează automat la modificare.</div>
+          </section>
+
+          <!-- Hydration Card -->
+          <section class="card">
+            <div class="card-header">
+              <h3>💧 Hidratare (Apă &amp; Ceai neîndulcit)</h3>
+              <span class="badge-soft" id="waterBadge">0 / 8 pahare</span>
+            </div>
+            <p class="helper-text">Apasă pe pahare pe măsură ce bei câte 250 ml de apă.</p>
+            <div class="glasses-grid" id="glassesGrid"></div>
+          </section>
+
+          <!-- Mood & Notes Card -->
+          <section class="card">
+            <div class="card-header">
+              <h3>✨ Energie &amp; Notițe</h3>
+            </div>
+            <div class="mood-selector" id="moodSelector" role="radiogroup" aria-label="Nivel de energie">
+              <button type="button" class="mood-btn" data-mood="excelent">🌟 Excelent</button>
+              <button type="button" class="mood-btn" data-mood="bine">🙂 Bine</button>
+              <button type="button" class="mood-btn" data-mood="foame">🍏 Ușoară foame</button>
+              <button type="button" class="mood-btn" data-mood="obosit">😴 Obosită</button>
+            </div>
+            <label class="field mt-12">
+              <span>Cum te-ai simțit azi / ce combinații ți-au plăcut?</span>
+              <textarea
+                id="inputDayNotes"
+                rows="3"
+                placeholder="Ex: Smoothie-ul de dimineață cu măr și spanac mi-a ținut de foame până la prânz..."
+              ></textarea>
+            </label>
+          </section>
+        </div>
+
+        <!-- Right Column: Allowed Foods & Meals Log -->
+        <div class="daily-col">
+          <section class="card">
+            <div class="card-header">
+              <h3>🥗 Ce am voie să mănânc azi</h3>
+              <span class="badge-green">Mâncare vie &amp; neprocesată</span>
+            </div>
+            <p class="helper-text">
+              Bifează câte porții ai consumat azi din alimentele permise sau adaugă alimente noi crude/neprocesate:
+            </p>
+
+            <div class="allowed-foods-grid" id="allowedFoodsGrid"></div>
+
+            <form class="add-custom-food" id="formCustomFood">
+              <input
+                type="text"
+                id="inputCustomFood"
+                placeholder="Adaugă alt aliment viu permis (ex: avocado, castraveți, pere)..."
+                maxlength="40"
+              />
+              <button type="submit" class="btn btn-secondary">+ Adaugă</button>
+            </form>
+          </section>
+
+          <!-- Detailed Meals Log for the Day -->
+          <section class="card">
+            <div class="card-header">
+              <h3>🍽️ Mesele Zilei</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnSuggestMenu">
+                ✨ Completează un model de meniu
+              </button>
+            </div>
+            <div class="meals-list">
+              <label class="meal-field">
+                <span class="meal-title">🌅 Mic dejun</span>
+                <input
+                  type="text"
+                  data-meal="breakfast"
+                  class="meal-input"
+                  placeholder="Ex: Smoothie din măr, portocală și frunze verzi / Grapefruit..."
+                />
+              </label>
+              <label class="meal-field">
+                <span class="meal-title">☀️ Prânz</span>
+                <input
+                  type="text"
+                  data-meal="lunch"
+                  class="meal-input"
+                  placeholder="Ex: Salată mare de crudități cu lămâie + o mână mică de nuci crude..."
+                />
+              </label>
+              <label class="meal-field">
+                <span class="meal-title">🍎 Gustare</span>
+                <input
+                  type="text"
+                  data-meal="snack"
+                  class="meal-input"
+                  placeholder="Ex: 1-2 mere, o portocală sau câteva nuci..."
+                />
+              </label>
+              <label class="meal-field">
+                <span class="meal-title">🌙 Cină</span>
+                <input
+                  type="text"
+                  data-meal="dinner"
+                  class="meal-input"
+                  placeholder="Ex: Cartofi copți în coajă (fără ulei) + salată proaspătă..."
+                />
+              </label>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- VIEW 2: WEIGHT PROGRESS & TABLE -->
+    <section id="viewProgress" class="view-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>📈 Graficul Greutății pe 10 Zile</h2>
+            <p class="helper-text">Vizualizează scăderea în greutate de la Ziua 1 până la Ziua 10.</p>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="dot dot-actual"></span> Greutate înregistrată</span>
+            <span class="legend-item"><span class="dot dot-target"></span> Obiectiv țintă</span>
+          </div>
+        </div>
+
+        <div class="chart-container" id="weightChartContainer"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-header">
+          <h3>📊 Tabel centralizator (Ziua 1 – Ziua 10)</h3>
+        </div>
+        <div class="table-wrap">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Ziua</th>
+                <th>Data</th>
+                <th>Greutate (kg)</th>
+                <th>Schimbare zilnică</th>
+                <th>Total față de Start</th>
+                <th>Apă</th>
+                <th>Alimente consumate</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ALLOWED FOODS GUIDE & IDEAS -->
+    <section id="viewGuide" class="view-section hidden">
+      <div class="guide-grid">
+        <article class="card">
+          <div class="card-header">
+            <h2>✅ Alimentele tale de bază</h2>
+            <span class="badge-green">Permise zilnic</span>
+          </div>
+          <ul class="guide-list allowed">
+            <li>
+              <strong>🥤 Smoothie-uri proaspete:</strong> preparate în blender din fructe întregi (mere, portocale, grapefruit) și frunze verzi (spanac, pătrunjel, salată, țelină apio) + apă. Păstrează fibrele!
+            </li>
+            <li>
+              <strong>🥗 Salate mari de crudități:</strong> salată verde, roșii, castraveți, ardei, varză, morcov ras, ridichi, ceapă verde, asezonate cu zeamă de lămâie și ierburi aromatice.
+            </li>
+            <li>
+              <strong>🥔 Cartofi copți:</strong> copți în coajă la cuptor (fără prăjire, fără unt/margarină). Foarte sățioși pentru prânz sau cină, alături de salată.
+            </li>
+            <li>
+              <strong>🥜 Nuci crude:</strong> miez de nucă (sau migdale/semințe crude, neprăjite și nesărate) — ideal 20–35 g pe zi (o mână mică), hidratate în apă câteva ore pentru digestie ușoară.
+            </li>
+            <li>
+              <strong>🍎 Mere, 🍊 Portocale, 🔴 Grapefruit:</strong> bogate în enzime, vitamina C, apă și fibre; excelente dimineața sau ca gustare între mese.
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>🚫 Ce evităm timp de 10 zile</h2>
+            <span class="badge-warn">Pauză digestivă</span>
+          </div>
+          <ul class="guide-list avoid">
+            <li><strong>Alimente procesate &amp; ambalate:</strong> mezeluri, chipsuri, biscuiți, sosuri din comerț, conserve cu aditivi.</li>
+            <li><strong>Zahăr &amp; făinoase rafinate:</strong> dulciuri, produse de patiserie, pâine albă, sucuri îndulcite.</li>
+            <li><strong>Prăjeli &amp; uleiuri rafinate:</strong> cartofii se consumă doar copți sau fierți în coajă, nu prăjiți.</li>
+            <li><strong>Nuci prăjite cu sare:</strong> alege exclusiv varianta crudă, naturală.</li>
+            <li><strong>Sare în exces:</strong> folosește zeamă de lămâie, mărar, pătrunjel, busuioc sau cimbru pentru gust și reducerea retenției de apă.</li>
+          </ul>
+        </article>
+      </div>
+
+      <section class="card mt-16">
+        <div class="card-header">
+          <h2>🍽️ 4 Idei rapide &amp; delicioase din ingredientele tale</h2>
+        </div>
+        <div class="recipes-grid">
+          <div class="recipe-card">
+            <span class="recipe-tag">Mic dejun</span>
+            <h4>Smoothie Citric Detox</h4>
+            <p>1 grapefruit decojit + 1 portocală + 1 măr cu coajă + o mână de baby spanac (opțional) + 150 ml apă rece. Mixat 45 secunde.</p>
+          </div>
+          <div class="recipe-card">
+            <span class="recipe-tag">Prânz</span>
+            <h4>Salată Vie Crocantă cu Nuci</h4>
+            <p>Mix de salată verde, castravete, morcov ras, măr tăiat cubulețe, 5-6 jumătăți de nucă mărunțite și dressing din zeamă de lămâie.</p>
+          </div>
+          <div class="recipe-card">
+            <span class="recipe-tag">Cină sățioasă</span>
+            <h4>Cartofi Copți cu Verdețuri &amp; Salată</h4>
+            <p>2 cartofi medii copți în coajă până devin cremoși, presărați cu pătrunjel verde tocat și usturoi verde, serviți cu salată mare.</p>
+          </div>
+          <div class="recipe-card">
+            <span class="recipe-tag">Gustare dulce</span>
+            <h4>Bol cu Măr, Portocală &amp; Scorțișoară</h4>
+            <p>Felii de măr și portocală presărate cu un praf de scorțișoară și 3-4 nuci crude mărunțite deasupra.</p>
+          </div>
+        </div>
+      </section>
+    </section>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
